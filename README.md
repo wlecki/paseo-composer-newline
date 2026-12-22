@@ -11,6 +11,8 @@ Works in the desktop app. Needs Paseo 0.16 or newer.
 - The keys are fixed. They're not listed in Settings > Shortcuts.
 - In a web browser these keys are also browser shortcuts, and the browser can take them first.
 - On iOS and Android the plugin does nothing.
+- While a suggestion list is open (for example after `@`), Ctrl+J still adds a line and closes the list. Shift+Enter picks the suggestion there.
+- When the box can't be edited (Paseo locks it while a message is being sent and during dictation), Ctrl+J adds nothing and the plugin leaves the key alone.
 - Paseo has no plugin API for keys in the message box, so the plugin finds the box by an internal marker. If a Paseo update changes it, Ctrl+J stops adding lines until the plugin is updated.
 
 ## Install

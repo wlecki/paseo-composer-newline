@@ -3,6 +3,11 @@
   "name": "Composer newline (Ctrl+J)",
   "description": "Ctrl+J adds a new line in the message box, like in a terminal.",
   "icon": "images/icon.png",
+  "media": [
+    "images/listing-cover.png",
+    "images/listing-keys.png",
+    "images/listing-terminal.png"
+  ],
   "requirements": {
     "paseo": ">=0.16.0"
   }
