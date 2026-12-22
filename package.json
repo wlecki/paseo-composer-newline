@@ -1,6 +1,6 @@
 {
   "name": "paseo-composer-newline",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Paseo plugin: Ctrl+J adds a new line in the message box, like in a terminal.",
   "keywords": [
     "paseo",
