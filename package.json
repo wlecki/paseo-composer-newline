@@ -1,10 +1,11 @@
 {
   "name": "paseo-composer-newline",
-  "version": "1.0.1",
-  "description": "Paseo plugin: Ctrl+J adds a new line in the message box, like in a terminal.",
+  "version": "1.0.2",
+  "description": "Press Ctrl+Shift+J to start a new line in the message box without sending your message.",
   "keywords": [
     "paseo",
     "paseo-plugin",
+    "ctrl+shift+j",
     "ctrl+j",
     "newline",
     "keyboard-shortcut"
@@ -20,6 +21,7 @@
     "paseo-plugin.json",
     "OVERVIEW.md",
     "README.md",
+    "CHANGELOG.md",
     "LICENSE",
     "index.client.ts",
     "client/",

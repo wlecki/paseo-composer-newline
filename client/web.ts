@@ -1,7 +1,11 @@
 import { isNewlineKey, type Key } from "./keys.ts";
 
 // The plugin compiles without lib.dom (it also loads on iOS and Android), so the DOM it uses is declared here.
+type ClipboardData = { setData(type: string, text: string): void };
 type Input = {
+  isContentEditable: boolean;
+  childElementCount: number;
+  dispatchEvent(event: unknown): boolean;
   textLength: number;
   selectionStart: number;
   selectionEnd: number;
@@ -14,11 +18,18 @@ type Input = {
 };
 type KeyEvent = Key & {
   target: Input | null;
+  keyCode: number;
+  cancelable: boolean;
   defaultPrevented: boolean;
   preventDefault(): void;
 };
 type Doc = {
   activeElement: unknown;
+  defaultView: {
+    DataTransfer: new () => ClipboardData;
+    ClipboardEvent: new (type: "paste", init: { clipboardData: ClipboardData; cancelable: true }) => unknown;
+  } | null;
+  getSelection(): { isCollapsed: boolean } | null;
   addEventListener(type: "keydown", listener: (event: KeyEvent) => void, capture: boolean): void;
   removeEventListener(type: "keydown", listener: (event: KeyEvent) => void, capture: boolean): void;
   execCommand(command: "insertText", showUi: false, text: string): boolean;
@@ -26,12 +37,32 @@ type Doc = {
 
 declare const document: Doc | undefined;
 
-// Paseo's own marker on the message box. It's not a documented plugin API.
-const COMPOSER = "textarea[data-composer-input]";
+// Paseo's message box markers aren't part of the plugin API.
+const TEXTAREA = "textarea[data-composer-input]";
+const PROMPT =
+  '[data-testid="message-input-root"] [data-prompt-editor][contenteditable="true"]:not([aria-readonly="true"])';
+
+function pasteNewline(doc: Doc, input: Input): boolean {
+  const view = doc.defaultView;
+  if (!view) return false;
+  const lines = input.childElementCount;
+  const selected = doc.getSelection()?.isCollapsed === false;
+  try {
+    // Paseo gives each paste its own undo step. A synthetic paste leaves the system clipboard alone.
+    // Avoid Enter and insertLineBreak here. The editor can replay an earlier Enter as a send.
+    const clipboardData = new view.DataTransfer();
+    clipboardData.setData("text/plain", "\n");
+    input.dispatchEvent(new view.ClipboardEvent("paste", { clipboardData, cancelable: true }));
+  } catch {
+    return false;
+  }
+  // A canceled paste can be a no-op. Check the paragraph count or, when replacing a line break,
+  // whether the selection collapsed.
+  return input.childElementCount !== lines || (selected && doc.getSelection()?.isCollapsed === true);
+}
 
 /**
- * Adds a new line at the cursor like typing does: it replaces the selection, can be undone, and Paseo gets its usual
- * input event. Returns false when the box didn't change.
+ * In older versions the message box is a textarea. Let the browser handle selection, undo and the input event.
  *
  * There's no fallback on purpose. The other ways to change the text (`value`, `setRangeText`, Paseo's own
  * `insertText`) clear the browser's undo history.
@@ -61,10 +92,14 @@ export function newlineKeys(os: string, doc = typeof document === "undefined" ? 
   const onKeyDown = (event: KeyEvent) => {
     // Each connected host runs its own copy of the plugin in the same page. The first copy that adds the line
     // prevents the default, so the others don't add a second one.
-    if (event.defaultPrevented || !isNewlineKey(event)) return;
+    if (!event.cancelable || event.defaultPrevented || event.keyCode === 229 || !isNewlineKey(event)) return;
     const input = event.target;
-    // The command edits the focused box, so the key has to come from it.
-    if (!input?.matches?.(COMPOSER) || doc.activeElement !== input) return;
+    if (!input || input !== doc.activeElement) return;
+    if (input.isContentEditable && input.matches?.(PROMPT)) {
+      if (pasteNewline(doc, input)) event.preventDefault();
+      return;
+    }
+    if (!input.matches?.(TEXTAREA)) return;
     // When no line was added (Paseo makes the box read-only while it sends a message), leave the key alone.
     if (!addNewline(doc, input)) return;
     event.preventDefault();

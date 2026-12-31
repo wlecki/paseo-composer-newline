@@ -94,6 +94,7 @@ class Page {
       metaKey: false,
       isComposing: false,
       target,
+      cancelable: true,
       defaultPrevented: false,
       preventDefault() {
         event.defaultPrevented = true;
@@ -112,6 +113,9 @@ type KeyDown = {
   metaKey: boolean;
   isComposing: boolean;
   target: unknown;
+  keyCode?: number;
+  shiftKey?: boolean;
+  cancelable: boolean;
   defaultPrevented: boolean;
   preventDefault(): void;
 };
@@ -151,7 +155,7 @@ test("replaces the selected text", () => {
   assert.equal(composer.selectionStart, 5);
 });
 
-test("listens in the capture phase, before Paseo's own key handling", () => {
+test("listens on the document in the capture phase", () => {
   const { page } = setup();
   assert.deepEqual(page.listeners.map((l) => l.capture), [true]);
 });
@@ -360,4 +364,126 @@ test("uses the page's document when none is passed", () => {
   } finally {
     delete scope.document;
   }
+});
+
+class Transfer extends Map<string, string> {
+  setData(type: string, value: string) {
+    this.set(type, value);
+  }
+}
+
+class Paste {
+  type: string;
+  init: { clipboardData: Transfer; cancelable: boolean };
+
+  constructor(type: string, init: Paste["init"]) {
+    this.type = type;
+    this.init = init;
+  }
+}
+
+class Prompt extends Field {
+  isContentEditable = true;
+  inComposer = true;
+  pastes = 0;
+  accept = true;
+
+  constructor() {
+    super("div", ["data-prompt-editor"]);
+  }
+
+  matches(selector: string) {
+    if (selector.startsWith("textarea")) return false;
+    assert.equal(
+      selector,
+      '[data-testid="message-input-root"] [data-prompt-editor][contenteditable="true"]:not([aria-readonly="true"])',
+    );
+    return this.inComposer && this.attrs.includes("data-prompt-editor") && !this.readOnly;
+  }
+
+  get childElementCount() {
+    return this.value.split("\n").length;
+  }
+
+  dispatchEvent({ type, init }: Paste) {
+    this.pastes++;
+    assert.equal(type, "paste");
+    assert.deepEqual(init, { clipboardData: new Transfer([["text/plain", "\n"]]), cancelable: true });
+    if (this.accept) this.type(init.clipboardData.get("text/plain")!);
+    // Paseo cancels the browser paste even when it rejects the edit.
+    return false;
+  }
+}
+
+function setupPrompt(hosts = 1) {
+  const { page } = setup(hosts);
+  const prompt = new Prompt();
+  page.focus(prompt, "one two", 3);
+  const view = { DataTransfer: Transfer, ClipboardEvent: Paste };
+  Object.assign(page, {
+    defaultView: view,
+    getSelection: () => ({ isCollapsed: prompt.selectionStart === prompt.selectionEnd }),
+  });
+  return { page, prompt, view };
+}
+
+test("both shortcuts paste one newline in the prompt, even with three hosts", () => {
+  const { page, prompt } = setupPrompt(3);
+  prompt.scrollHeight = 400;
+  assert.equal(page.press("j", ctrl).defaultPrevented, true);
+  assert.equal(page.press("J", { ...ctrl, shiftKey: true }).defaultPrevented, true);
+  assert.equal(prompt.value, "one\n\n two");
+  assert.equal(prompt.pastes, 2);
+  assert.deepEqual(prompt.calls, []);
+  assert.deepEqual(page.commands, []);
+});
+
+test("replaces a selection even when the paragraph count stays the same", () => {
+  const { page, prompt } = setupPrompt(2);
+  page.focus(prompt, "one two\nthree four", 3, 13);
+  assert.equal(page.press("j", ctrl).defaultPrevented, true);
+  assert.equal(prompt.value, "one\n four");
+  assert.equal(prompt.selectionStart, 4);
+  assert.equal(prompt.pastes, 1);
+});
+
+test("takes the key when only a line break was selected", () => {
+  const { page, prompt } = setupPrompt(2);
+  page.focus(prompt, "one\ntwo", 3, 4);
+  assert.equal(page.press("j", ctrl).defaultPrevented, true);
+  assert.equal(prompt.value, "one\ntwo");
+  assert.equal(prompt.selectionStart, 4);
+  assert.equal(prompt.pastes, 1);
+});
+
+test("leaves Ctrl+J alone when the editor rejects a paste or the browser lacks clipboard events", () => {
+  const { page, prompt, view } = setupPrompt();
+  prompt.accept = false;
+  assert.equal(page.press("j", ctrl).defaultPrevented, false);
+  assert.equal(prompt.pastes, 1);
+  Object.assign(view, { ClipboardEvent: undefined });
+  assert.equal(page.press("j", ctrl).defaultPrevented, false);
+  assert.equal(prompt.value, "one two");
+  assert.deepEqual(page.commands, []);
+});
+
+test("only the focused, editable prompt in a message box gets a paste", () => {
+  const { page, prompt } = setupPrompt();
+  for (const props of [{ isContentEditable: false }, { readOnly: true }, { inComposer: false }, { attrs: [] }]) {
+    const other = Object.assign(new Prompt(), props);
+    page.focus(other);
+    assert.equal(page.press("j", ctrl).defaultPrevented, false);
+    assert.equal(other.pastes, 0);
+  }
+  assert.equal(page.press("j", ctrl, prompt).defaultPrevented, false);
+  assert.equal(prompt.pastes, 0);
+  assert.deepEqual(page.commands, []);
+});
+
+test("ignores IME keys, noncancelable events and shortcuts already handled by Paseo", () => {
+  const { page, prompt } = setupPrompt();
+  for (const flags of [{ isComposing: true }, { keyCode: 229 }, { cancelable: false }, { defaultPrevented: true }]) {
+    page.press("j", { ...ctrl, ...flags });
+  }
+  assert.equal(prompt.pastes, 0);
 });

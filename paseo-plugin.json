@@ -1,7 +1,7 @@
 {
   "id": "composer-newline",
   "name": "Composer newline (Ctrl+J)",
-  "description": "Ctrl+J adds a new line in the message box, like in a terminal.",
+  "description": "Press Ctrl+Shift+J to start a new line in the message box without sending your message.",
   "icon": "images/icon.png",
   "media": [
     "images/listing-cover.png",
