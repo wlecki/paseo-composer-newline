@@ -6,7 +6,7 @@ The new line replaces any selected text. You can undo it in one step. In a long 
 
 ## Shortcuts in Paseo 0.23
 
-**Ctrl+Shift+J works by default.** On Linux and Windows, Paseo uses **Ctrl+J** for **New terminal**. To use **Ctrl+J** for a new line, go to **Settings > Shortcuts > New terminal > … > Clear**. Choose **Rebind** instead to give New terminal another shortcut.
+With the plugin installed, **Ctrl+Shift+J** works without changing any settings. On Linux and Windows, Paseo uses **Ctrl+J** for **New terminal**. To use **Ctrl+J** for a new line, go to **Settings > Shortcuts > New terminal > … > Clear**. Choose **Rebind** instead to give New terminal another shortcut.
 
 On the web, your browser may take either shortcut first. **Shift+Enter** is Paseo's built-in shortcut for a new line.
 

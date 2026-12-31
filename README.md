@@ -3,9 +3,9 @@
 Press **Ctrl+Shift+J** in the message box to start a new line without sending your message. It works in chats, new agent drafts and the New workspace screen.
 
 > [!IMPORTANT]
-> **Ctrl+Shift+J works by default in Paseo 0.23.**
+> **With the plugin installed, Ctrl+Shift+J works without changing any settings.**
 >
-> On **Linux and Windows**, Paseo uses **Ctrl+J** for **New terminal**. To use **Ctrl+J** for a new line, go to **Settings > Shortcuts > New terminal > … > Clear**. Choose **Rebind** instead if you want to give New terminal another shortcut.
+> On **Linux and Windows**, Paseo 0.23 uses **Ctrl+J** for **New terminal**. To use **Ctrl+J** for a new line, go to **Settings > Shortcuts > New terminal > … > Clear**. Choose **Rebind** instead if you want to give New terminal another shortcut.
 >
 > On the web, your browser may take either shortcut first. **Shift+Enter** is Paseo's built-in shortcut for a new line.
 
